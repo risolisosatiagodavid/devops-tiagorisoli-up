@@ -1,3 +1,11 @@
+## v0.12.2 (2026-12-17)
+
+### Refactor
+
+- **schemas**: added null validation to update schema
+- optimize database startup and operations
+- cleanup duplicated code from logging files
+
 ## v0.12.1 (2026-12-17)
 
 ### Fix
