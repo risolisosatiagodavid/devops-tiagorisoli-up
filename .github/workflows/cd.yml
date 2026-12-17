@@ -43,6 +43,9 @@ jobs:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
 
+      - name: Configurar Python 3.11
+        run: uv python install 3.11
+
       - name: Instalar dependencias de desarrollo
         run: uv sync --locked --only-group dev
 
