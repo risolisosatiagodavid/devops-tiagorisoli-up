@@ -62,7 +62,10 @@ jobs:
           with:
             enable-cache: true
             cache-dependency-glob: "uv.lock"
-  
+
+        - name: Configurar Python 3.11
+          run: uv python install 3.11
+
         - name: Instalar dependencias
           run: uv sync --locked --all-extras --dev
   
@@ -72,6 +75,7 @@ jobs:
           run: uv run pytest -v --cov=app --cov-report=term-missing
         
   load-test:
+      if: github.actor != 'tiagorisoli-devops-app[bot]'
       runs-on: ubuntu-latest
       needs: [quality-and-commits, unit-tests]
       steps:

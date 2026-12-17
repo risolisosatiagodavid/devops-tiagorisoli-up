@@ -5,9 +5,10 @@ WORKDIR /app
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
+    UV_PYTHON=3.11 \
     UV_PYTHON_DOWNLOADS=never
 
-COPY pyproject.toml uv.lock ./
+COPY pyproject.toml uv.lock .python-version ./
 
 RUN uv sync --frozen --no-install-project --no-dev
 
@@ -25,6 +26,7 @@ WORKDIR /app
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
+    UV_PYTHON=3.11 \
     UV_PYTHON_DOWNLOADS=never \
     PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
@@ -39,7 +41,7 @@ RUN useradd --system \
     && chown -R appuser:appuser /data
 
 #Cacheo dependencias completas
-COPY pyproject.toml uv.lock ./ 
+COPY pyproject.toml uv.lock .python-version ./ 
 RUN uv sync --frozen --no-install-project
 
 # Copiar el código fuente con permisos de appuser
