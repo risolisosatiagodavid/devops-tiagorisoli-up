@@ -2,12 +2,14 @@ from datetime import UTC, datetime
 import json
 import logging
 import logging.config
+from pathlib import Path
 from time import perf_counter
 from typing import Any
 
 from opentelemetry import metrics, trace
 
 logger = logging.getLogger("inventory_api")
+LOGGING_CONFIG_PATH = Path(__file__).resolve().with_name("logging_config.json")
 
 
 class JsonFormatter(logging.Formatter):
@@ -98,22 +100,5 @@ class RequestLoggingMiddleware:
 
 
 def configure_logging() -> None:
-    logging.config.dictConfig(
-        {
-            "version": 1,
-            "disable_existing_loggers": False,
-            "formatters": {"json": {"()": JsonFormatter}},
-            "handlers": {
-                "console": {
-                    "class": "logging.StreamHandler",
-                    "stream": "ext://sys.stdout",
-                    "formatter": "json",
-                }
-            },
-            "root": {"level": "INFO", "handlers": ["console"]},
-            "loggers": {
-                "uvicorn": {"handlers": [], "propagate": True},
-                "uvicorn.access": {"handlers": [], "propagate": False},
-            },
-        }
-    )
+    with open(LOGGING_CONFIG_PATH, encoding="utf-8") as f:
+        logging.config.dictConfig(json.load(f))

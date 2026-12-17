@@ -101,11 +101,22 @@ def build_resource(service_version: str) -> Resource:
     )
 
 
+class _ExcludeOtelLogsFilter(logging.Filter):
+    """Avoid feedback loops when OTel exporters log their own export errors."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not record.name.startswith("opentelemetry")
+
+
+def _instrument_sqlalchemy(engine) -> None:
+    if engine is not None and not SQLAlchemyInstrumentor().is_instrumented_by_opentelemetry:
+        SQLAlchemyInstrumentor().instrument(engine=engine, enable_commenter=True)
+
+
 def setup_telemetry(engine=None, *, service_version: str = "0.1.0") -> TelemetryRuntime:
     existing_provider = trace.get_tracer_provider()
     if isinstance(existing_provider, TracerProvider):
-        if engine is not None and not SQLAlchemyInstrumentor().is_instrumented_by_opentelemetry:
-            SQLAlchemyInstrumentor().instrument(engine=engine, enable_commenter=True)
+        _instrument_sqlalchemy(engine)
         return TelemetryRuntime(tracer_provider=existing_provider)
 
     resource = build_resource(service_version)
@@ -152,10 +163,10 @@ def setup_telemetry(engine=None, *, service_version: str = "0.1.0") -> Telemetry
         )
         logger_provider.add_log_record_processor(BatchLogRecordProcessor(log_exporter))
         log_handler = LoggingHandler(level=logging.INFO, logger_provider=logger_provider)
+        log_handler.addFilter(_ExcludeOtelLogsFilter())
         logging.getLogger().addHandler(log_handler)
 
-    if engine is not None and not SQLAlchemyInstrumentor().is_instrumented_by_opentelemetry:
-        SQLAlchemyInstrumentor().instrument(engine=engine, enable_commenter=True)
+    _instrument_sqlalchemy(engine)
 
     return TelemetryRuntime(
         tracer_provider=tracer_provider,
