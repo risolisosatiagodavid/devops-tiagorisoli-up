@@ -117,6 +117,48 @@ def test_create_item_invalid_data(client):
 
     assert response.status_code == 422
 
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"name": "", "price": 10, "quantity": 1},
+        {"name": "   ", "price": 10, "quantity": 1},
+        {"name": "x" * 256, "price": 10, "quantity": 1},
+        {"name": "Mouse", "price": -0.01, "quantity": 1},
+        {"name": "Mouse", "price": 10, "quantity": -1},
+        {"name": "Mouse", "price": 1_000_000_001, "quantity": 1},
+        {"name": "Mouse", "price": 10, "quantity": 1_000_000_001},
+        {"name": "Mouse", "price": 10, "quantity": 1.5},
+        {"name": "Mouse", "price": 10, "quantity": 1, "unexpected": "x"},
+        {"name": "Mouse", "price": 10},
+    ],
+)
+def test_create_item_rejects_invalid_payload(client, payload):
+    response = client.post("/items", content=json.dumps(payload), headers={"Content-Type": "application/json"})
+
+    assert response.status_code == 422
+    assert client.get("/items").json() == {}
+
+
+def test_create_item_rejects_non_finite_price(client):
+    # Infinity no es JSON estricto pero Python lo parsea: debe responder 422, no 500.
+    response = client.post(
+        "/items",
+        content='{"name": "Mouse", "price": Infinity, "quantity": 1}',
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert "input" not in response.text
+    assert client.get("/items").json() == {}
+
+
+def test_create_item_strips_name_whitespace(client):
+    response = client.post("/items", json={"name": "  Mouse  ", "price": 0, "quantity": 0})
+
+    assert response.status_code == 201
+    assert response.json()["item"]["name"] == "Mouse"
+
+
 #GET
 def test_get_items_success(client):
     response = client.get("/items")
@@ -160,6 +202,34 @@ def test_update_item_without_fields(client, created_item):
 
     assert response.status_code == 400
     assert response.json() == {"detail": "Debe enviar al menos un campo para actualizar"}
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"price": None},
+        {"name": None},
+        {"quantity": None},
+        {"name": "Mouse", "price": None},
+        {"name": ""},
+        {"price": -1},
+        {"quantity": -1},
+        {"unexpected": "x"},
+    ],
+)
+def test_update_item_rejects_invalid_payload(client, created_item, payload):
+    item_id = created_item["id"]
+    response = client.patch(f"/items/{item_id}", json=payload)
+
+    assert response.status_code == 422
+    assert client.get(f"/items/{item_id}").json() == created_item["item"]
+
+
+def test_update_item_allows_partial_zero_values(client, created_item):
+    item_id = created_item["id"]
+    response = client.patch(f"/items/{item_id}", json={"quantity": 0, "price": 0})
+
+    assert response.status_code == 200
+    assert response.json() == {"name": "Mouse gamer", "price": 0.0, "quantity": 0}
 
 #DELETE
 def test_delete_item_success(client, created_item):
