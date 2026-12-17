@@ -11,9 +11,7 @@ COPY pyproject.toml uv.lock ./
 
 RUN uv sync --frozen --no-install-project --no-dev
 
-COPY . .
-
-RUN uv sync --frozen --no-dev
+COPY app ./app
 
 RUN mkdir -p /data \
     && ln -sf /usr/bin/python3.11 /app/.venv/bin/python \
@@ -46,7 +44,6 @@ RUN uv sync --frozen --no-install-project
 
 # Copiar el código fuente con permisos de appuser
 COPY --chown=appuser:appuser . /app
-RUN uv sync --frozen
 
 USER appuser
 
