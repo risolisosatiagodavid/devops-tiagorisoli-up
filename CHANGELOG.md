@@ -1,3 +1,9 @@
+## v0.12.1 (2026-12-17)
+
+### Fix
+
+- add missing validation to patch operation
+
 ## v0.12.0 (2026-11-24)
 
 ### Feat
