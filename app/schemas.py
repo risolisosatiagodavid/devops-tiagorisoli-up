@@ -28,23 +28,6 @@ class ItemUpdate(BaseModel):
 
     @model_validator(mode="after")
     def reject_explicit_null(self) -> "ItemUpdate":
-        nulls = [
-            field
-            for field in self.model_fields_set
-            if getattr(self, field) is None
-        ]
-        if nulls:
-            raise ValueError(
-                f"Los campos no admiten null: {', '.join(sorted(nulls))}"
-            )
-        return self
-
-    name: ItemName | None = None
-    price: ItemPrice | None = None
-    quantity: ItemQuantity | None = None
-
-    @model_validator(mode="after")
-    def reject_explicit_null(self) -> "ItemUpdate":
         # Omitir un campo significa "no cambiar"; enviarlo como null no es válido
         # porque todas las columnas son NOT NULL.
         nulls = [
