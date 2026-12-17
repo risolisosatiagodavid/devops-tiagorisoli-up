@@ -7,13 +7,12 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from app.core.logging import RequestLoggingMiddleware, configure_logging
+from app.core.logging import RequestLoggingMiddleware, configure_logging, logger
 from app.core.telemetry import instrument_app, setup_telemetry
 from app.data_access import InventoryRepository
 from app.database import engine, init_db
 from app.schemas import Item, ItemUpdate
 
-print("Starting Inventory API...")
 
 def get_project_version() -> str:
     # Busca pyproject.toml en la raíz (un nivel arriba de app/)
@@ -32,6 +31,7 @@ telemetry = setup_telemetry(engine, service_version=APP_VERSION)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    logger.info("Starting Inventory API")
     init_db()
     yield
     if telemetry:
