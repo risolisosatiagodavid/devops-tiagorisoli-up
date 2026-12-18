@@ -1,3 +1,13 @@
+## v0.13.0 (2026-12-18)
+
+### Feat
+
+- **observability**: add in-flight HTTP requests metric for Saturation golden signal
+
+### Fix
+
+- **compose**: remove root init containers and rely on image non-root /data ownership
+
 ## v0.12.2 (2026-12-17)
 
 ### Refactor
