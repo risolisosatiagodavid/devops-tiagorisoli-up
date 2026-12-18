@@ -1,3 +1,9 @@
+## v0.13.1 (2026-12-18)
+
+### Fix
+
+- **observability**: expose process RSS memory and peak concurrency for Saturation (#53)
+
 ## v0.13.0 (2026-12-18)
 
 ### Feat
