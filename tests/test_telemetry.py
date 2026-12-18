@@ -85,11 +85,11 @@ def test_build_resource_uses_standard_otel_env(monkeypatch):
     assert attrs["deployment.environment.name"] == "staging"
 
 
-def test_in_flight_saturation_metric_returns_to_zero():
+def test_saturation_concurrency_and_memory_metrics():
     import asyncio
     from unittest.mock import MagicMock
 
-    from app.core.logging import RequestLoggingMiddleware
+    from app.core.logging import RequestLoggingMiddleware, _read_process_rss_mib
 
     observed = []
 
@@ -99,7 +99,7 @@ def test_in_flight_saturation_metric_returns_to_zero():
         await send({"type": "http.response.body", "body": b""})
 
     middleware = RequestLoggingMiddleware(dummy_app)
-    middleware._http_in_flight = MagicMock()
+    middleware._http_concurrency = MagicMock()
 
     async def dummy_receive():
         return {"type": "http.request", "body": b""}
@@ -116,7 +116,8 @@ def test_in_flight_saturation_metric_returns_to_zero():
     )
 
     assert observed == ["inside"]
-    calls = middleware._http_in_flight.add.call_args_list
-    assert len(calls) == 2
-    assert calls[0].args == (1, {"http.request.method": "GET"})
-    assert calls[1].args == (-1, {"http.request.method": "GET"})
+    assert middleware._active_requests == 0
+    middleware._http_concurrency.record.assert_called_once_with(
+        1, {"http.request.method": "GET"}
+    )
+    assert _read_process_rss_mib() > 0

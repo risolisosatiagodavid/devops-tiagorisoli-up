@@ -1,15 +1,34 @@
+from collections.abc import Iterable
 from datetime import UTC, datetime
 import json
 import logging
 import logging.config
 from pathlib import Path
+import resource
 from time import perf_counter
 from typing import Any
 
 from opentelemetry import metrics, trace
+from opentelemetry.metrics import CallbackOptions, Observation
 
 logger = logging.getLogger("inventory_api")
 LOGGING_CONFIG_PATH = Path(__file__).resolve().with_name("logging_config.json")
+
+
+def _read_process_rss_mib() -> float:
+    """Return current resident set size (MiB) from /proc/self/status on Linux."""
+    try:
+        with open("/proc/self/status", encoding="utf-8") as status_file:
+            for line in status_file:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) / 1024.0
+    except OSError:
+        pass
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+
+
+def _observe_process_rss(_: CallbackOptions) -> Iterable[Observation]:
+    yield Observation(_read_process_rss_mib())
 
 
 class JsonFormatter(logging.Formatter):
@@ -46,11 +65,18 @@ class RequestLoggingMiddleware:
             description="HTTP request duration in seconds.",
             unit="s",
         )
-        self._http_in_flight = meter.create_up_down_counter(
-            name="inventory.http.in_flight_requests",
-            description="Current number of in-flight HTTP requests (saturation).",
+        self._http_concurrency = meter.create_histogram(
+            name="inventory.http.concurrency",
+            description="Concurrent in-flight HTTP requests observed per request (saturation).",
             unit="{request}",
         )
+        meter.create_observable_gauge(
+            name="inventory.process.memory.rss",
+            callbacks=[_observe_process_rss],
+            description="Resident set size memory usage of the API process (saturation).",
+            unit="MiB",
+        )
+        self._active_requests = 0
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
         if scope["type"] != "http":
@@ -69,13 +95,17 @@ class RequestLoggingMiddleware:
             await send(message)
 
         if record_metrics:
-            self._http_in_flight.add(1, {"http.request.method": method})
+            self._active_requests += 1
+            self._http_concurrency.record(
+                self._active_requests,
+                {"http.request.method": method},
+            )
 
         try:
             await self.app(scope, receive, record_status)
         finally:
             if record_metrics:
-                self._http_in_flight.add(-1, {"http.request.method": method})
+                self._active_requests -= 1
             route = scope.get("route")
             route_path = getattr(route, "path", "unmatched")
             duration = perf_counter() - start_time

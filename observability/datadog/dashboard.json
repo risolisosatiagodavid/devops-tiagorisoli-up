@@ -2,7 +2,6 @@
   "title": "Inventory API - Golden Signals",
   "description": "Dashboard de Golden Signals (Traffic, Errors, Latency, Saturation) y logs correlacionados para Inventory API vía OpenTelemetry (OTLP).",
   "layout_type": "ordered",
-  "reflow_type": "auto",
   "template_variables": [
     {
       "name": "env",
@@ -24,7 +23,8 @@
         "type": "query_value",
         "requests": [
           {
-            "q": "sum:inventory.http.requests{$env,$service}.as_count()"
+            "q": "sum:inventory.http.requests{$env,$service}.as_count()",
+            "aggregator": "sum"
           }
         ],
         "autoscale": true,
@@ -38,6 +38,7 @@
         "type": "query_value",
         "requests": [
           {
+            "response_format": "scalar",
             "formulas": [
               {
                 "formula": "(ok / total) * 100"
@@ -71,7 +72,8 @@
         "type": "query_value",
         "requests": [
           {
-            "q": "avg:inventory.http.request.duration{$env,$service}"
+            "q": "avg:inventory.http.request.duration{$env,$service}",
+            "aggregator": "avg"
           }
         ],
         "autoscale": true,
@@ -158,16 +160,35 @@
     },
     {
       "definition": {
-        "title": "Saturation: In-Flight HTTP Requests",
+        "title": "Saturation: Process Memory RSS (MiB)",
         "type": "timeseries",
         "requests": [
           {
-            "q": "max:inventory.http.in_flight_requests{$env,$service} by {http.request.method}",
+            "q": "avg:inventory.process.memory.rss{$env,$service}",
             "display_type": "area",
             "style": {
               "palette": "purple",
               "line_width": "normal",
               "line_type": "solid"
+            }
+          }
+        ],
+        "yaxis": {
+          "scale": "linear",
+          "min": "0"
+        }
+      }
+    },
+    {
+      "definition": {
+        "title": "Saturation: Peak HTTP Concurrency",
+        "type": "timeseries",
+        "requests": [
+          {
+            "q": "max:inventory.http.concurrency{$env,$service} by {http.request.method}",
+            "display_type": "bars",
+            "style": {
+              "palette": "cool"
             }
           }
         ],
@@ -190,7 +211,7 @@
         "columns": [
           "service",
           "status",
-          "http.method",
+          "method",
           "path",
           "status_code"
         ],
@@ -202,4 +223,3 @@
     }
   ]
 }
-
