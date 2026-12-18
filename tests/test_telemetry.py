@@ -83,3 +83,40 @@ def test_build_resource_uses_standard_otel_env(monkeypatch):
     assert attrs["service.version"] == "1.2.3"
     assert attrs["deployment.environment"] == "staging"
     assert attrs["deployment.environment.name"] == "staging"
+
+
+def test_in_flight_saturation_metric_returns_to_zero():
+    import asyncio
+    from unittest.mock import MagicMock
+
+    from app.core.logging import RequestLoggingMiddleware
+
+    observed = []
+
+    async def dummy_app(scope, receive, send):
+        observed.append("inside")
+        await send({"type": "http.response.start", "status": 200})
+        await send({"type": "http.response.body", "body": b""})
+
+    middleware = RequestLoggingMiddleware(dummy_app)
+    middleware._http_in_flight = MagicMock()
+
+    async def dummy_receive():
+        return {"type": "http.request", "body": b""}
+
+    async def dummy_send(message):
+        pass
+
+    asyncio.run(
+        middleware(
+            {"type": "http", "method": "GET", "path": "/items"},
+            dummy_receive,
+            dummy_send,
+        )
+    )
+
+    assert observed == ["inside"]
+    calls = middleware._http_in_flight.add.call_args_list
+    assert len(calls) == 2
+    assert calls[0].args == (1, {"http.request.method": "GET"})
+    assert calls[1].args == (-1, {"http.request.method": "GET"})

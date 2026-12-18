@@ -46,6 +46,11 @@ class RequestLoggingMiddleware:
             description="HTTP request duration in seconds.",
             unit="s",
         )
+        self._http_in_flight = meter.create_up_down_counter(
+            name="inventory.http.in_flight_requests",
+            description="Current number of in-flight HTTP requests (saturation).",
+            unit="{request}",
+        )
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
         if scope["type"] != "http":
@@ -53,6 +58,7 @@ class RequestLoggingMiddleware:
             return
 
         record_metrics = not self._is_excluded_from_metrics(scope["path"])
+        method = scope["method"]
         start_time = perf_counter()
         status_code = 500
 
@@ -62,12 +68,16 @@ class RequestLoggingMiddleware:
                 status_code = message["status"]
             await send(message)
 
+        if record_metrics:
+            self._http_in_flight.add(1, {"http.request.method": method})
+
         try:
             await self.app(scope, receive, record_status)
         finally:
+            if record_metrics:
+                self._http_in_flight.add(-1, {"http.request.method": method})
             route = scope.get("route")
             route_path = getattr(route, "path", "unmatched")
-            method = scope["method"]
             duration = perf_counter() - start_time
             span_context = trace.get_current_span().get_span_context()
             logger.info(

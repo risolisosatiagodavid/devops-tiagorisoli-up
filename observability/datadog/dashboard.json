@@ -1,6 +1,6 @@
 {
-  "title": "Inventory API - RED",
-  "description": "Dashboard RED (Rate, Errors, Duration) y logs correlacionados para Inventory API vía OpenTelemetry (OTLP).",
+  "title": "Inventory API - Golden Signals",
+  "description": "Dashboard de Golden Signals (Traffic, Errors, Latency, Saturation) y logs correlacionados para Inventory API vía OpenTelemetry (OTLP).",
   "layout_type": "ordered",
   "reflow_type": "auto",
   "template_variables": [
@@ -146,6 +146,27 @@
             "style": {
               "palette": "warm",
               "line_width": "thick",
+              "line_type": "solid"
+            }
+          }
+        ],
+        "yaxis": {
+          "scale": "linear",
+          "min": "0"
+        }
+      }
+    },
+    {
+      "definition": {
+        "title": "Saturation: In-Flight HTTP Requests",
+        "type": "timeseries",
+        "requests": [
+          {
+            "q": "max:inventory.http.in_flight_requests{$env,$service} by {http.request.method}",
+            "display_type": "area",
+            "style": {
+              "palette": "purple",
+              "line_width": "normal",
               "line_type": "solid"
             }
           }
