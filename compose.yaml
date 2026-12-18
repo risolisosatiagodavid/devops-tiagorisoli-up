@@ -1,13 +1,4 @@
 services:
-  inventory-data-permissions:
-    image: ghcr.io/astral-sh/uv:python3.11-bookworm-slim
-    user: "0:0"
-    entrypoint: ["/bin/sh", "-c"]
-    command: ["chown -R 10001 /data"]
-    volumes:
-      - inventory_data:/data
-    restart: "no"
-
   api:
     image: inventory_api_dev
     build:
@@ -30,9 +21,6 @@ services:
       - OTEL_EXPORTER_OTLP_HEADERS=${OTEL_EXPORTER_OTLP_HEADERS:-}
       - OTEL_EXPORTER_OTLP_TRACES_HEADERS=${OTEL_EXPORTER_OTLP_TRACES_HEADERS:-}
       - OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=${OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE:-delta}
-    depends_on:
-      inventory-data-permissions:
-        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
