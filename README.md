@@ -1,5 +1,14 @@
 # Inventory Management API
 
+[![CI](https://github.com/risolisosatiagodavid/devops-tiagorisoli-up/actions/workflows/ci.yml/badge.svg)](https://github.com/risolisosatiagodavid/devops-tiagorisoli-up/actions/workflows/ci.yml)
+[![CD](https://github.com/risolisosatiagodavid/devops-tiagorisoli-up/actions/workflows/cd.yml/badge.svg?branch=main)](https://github.com/risolisosatiagodavid/devops-tiagorisoli-up/actions/workflows/cd.yml)
+![Release](https://img.shields.io/github/v/release/risolisosatiagodavid/devops-tiagorisoli-up)
+[![Live Demo](https://img.shields.io/badge/Demo-Render-46E3B7?logo=render&logoColor=white)](https://inventoryapi-api.onrender.com)
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Distroless-2496ED?logo=docker&logoColor=white)
+[![Docker Hub](https://img.shields.io/docker/v/tiagorisoli/inventoryapi-api?label=docker%20hub&logo=docker&logoColor=white&color=2496ED)](https://hub.docker.com/r/tiagorisoli/inventoryapi-api)
+
 API REST construida con FastAPI para la gestión de inventario, desarrollada en el marco del Trabajo Práctico de la materia DevOps.
 
 El objetivo central del proyecto es servir como caso de estudio práctico para implementar un ciclo de vida de desarrollo de software moderno y seguro (SDLC): arquitectura de empaquetado multi-stage, aislamiento reproducible de entornos con `uv`, automatización de pruebas unitarias y cobertura, versionado semántico formal y pipelines de CI/CD con GitHub Actions.
@@ -9,11 +18,14 @@ El objetivo central del proyecto es servir como caso de estudio práctico para i
 ## Stack Tecnológico
 
 * **Lenguaje y Framework:** Python 3.11+, FastAPI, Pydantic v2.
+* **Base de Datos:** `SQLite`/`SQLAlchemy`
 * **Gestor de Entorno y Paquetes:** `uv` (resolución determinística basada en `uv.lock`).
-* **Testing & Calidad:** `pytest`, `pytest-cov`, `httpx`.
+* **Testing & Calidad:** `pytest`, `pytest-cov`, `httpx`, `k6` (via docker compose).
 * **Versionado y Changelog:** Commitizen (`cz_conventional_commits`, SemVer 2.0).
-* **Contenedores:** Docker, Docker Compose, Multi-stage builds, Google Distroless.
+* **Contenedores:** `Docker`, `Docker Compose`, `Multi-stage builds`, `Google Distroless`.
 * **CI/CD:** GitHub Actions (Validación de PRs y Releases automatizados).
+* **Observabilidad:** `OpenTelemetry` y `Datadog Cloud`.
+* **Deploy:** `Render`.
 
 ---
 
@@ -21,18 +33,18 @@ El objetivo central del proyecto es servir como caso de estudio práctico para i
 
 La imagen de contenedor se organiza en un `Dockerfile` multi-stage con dos targets específicos para desacoplar el entorno de desarrollo del de producción:
 
-### Target `dev`
+### Target `development`
 * Utiliza una imagen base de Python completa (`python:3.11-slim`).
 * Incluye herramientas de testing, depuración y utilidades de shell.
 * Soporta hot-reload (`--reload`) sincronizado con el host mediante bind mounts en `compose.yaml` (`./app:/app/app` y `./pyproject.toml:/app/pyproject.toml:ro`).
 
-### Target `prod` y Justificación de Google Distroless
+### Target `production` y Justificación de Google Distroless
 Para la imagen final de despliegue se utiliza `gcr.io/distroless/python3-debian12`:
 
 1. **Reducción radical de la superficie de ataque:** Las imágenes Distroless contienen estrictamente el runtime de Python y sus librerías compartidas mínimas. No incluyen shell (`/bin/sh`, `/bin/bash`), administradores de paquetes (`apt`, `dpkg`) ni binarios estándar del sistema operativo (`curl`, `wget`, `nc`).
 2. **Mitigación de RCE (Remote Code Execution):** En caso de una vulnerabilidad de ejecución remota de código en la aplicación o sus dependencias, un atacante no puede invocar shells secundarios, ejecutar scripts maliciosos ni descargar binarios de post-explotación.
 3. **Escaneo de Vulnerabilidades (CVEs):** Al eliminar paquetes y utilidades accesorias del sistema operativo base, se reduce drásticamente el ruido de falsos positivos y la presencia de vulnerabilidades críticas o altas en análisis estáticos de contenedores (Trivy, Grype).
-4. **Principio de Mínimo Privilegio e Inmutabilidad:** La aplicación se ejecuta bajo un usuario sin privilegios (`nonroot`)
+4. **Principio de Mínimo Privilegio e Inmutabilidad:** La aplicación se ejecuta bajo un usuario sin privilegios (`nonroot`).
 
 ---
 
@@ -49,7 +61,7 @@ La aplicación sirve el panel web en `/` y expone operaciones RESTful estándar 
 | `GET` | `/items/{item_id}` | Obtiene el detalle de un ítem por ID | `200 OK`, `404 Not Found` |
 | `POST` | `/items` | Crea un nuevo ítem en el inventario | `201 Created` |
 | `PATCH` | `/items/{item_id}` | Actualización parcial de campos de un ítem | `200 OK`, `400 Bad Request`, `404 Not Found` |
-| `DELETE` | `/items/{item_id}` | Remueve un ítem del inventario de forma idempotente | `204 No Content`, `404 Not Found` |
+| `DELETE` | `/items/{item_id}` | Remueve un ítem del inventario | `204 No Content`, `404 Not Found` |
 
 ### Esquema de Datos (`Item`)
 
@@ -75,7 +87,7 @@ El proyecto implementa **Semantic Versioning (SemVer)** automatizado mediante **
   * `feat!:` o `BREAKING CHANGE:` incrementa el segmento **MAJOR** (`0.1.0` -> `1.0.0`).
   * `docs:`, `ci:` y `test:` no incrementan la versión de la API por sí solos.
 
-  Al integrar cambios en `main`, el workflow de CD publica `docker.io/<usuario>/inventoryapi-api:<project.version>` y solicita a Render desplegar esa imagen. La versión del tag Docker se lee de `pyproject.toml`; si se integran varios cambios sin incrementar la versión, el mismo tag se vuelve a publicar y Render despliega su contenido actualizado. Por eso, incrementa la versión en `pyproject.toml` cuando corresponda según Conventional Commits. `prod` y `latest` no se usan como referencias de despliegue.
+  Al integrar cambios en `main`, el workflow de CD, mediante un bot de release parsea el historial de commits mediante commitizen, crea el release con tag SemVer, publica `docker.io/tiagorisoli/inventoryapi-api:<project.version>` y solicita a Render desplegar esa imagen mediante el webhook. `production` y `latest` no se usan como referencias de despliegue.
 
 ---
 
@@ -90,6 +102,7 @@ El ciclo de integración y entrega continua se desacopla en dos flujos independi
 
    **Entrega Continua (`cd.yml`):**
    * Se ejecuta al hacer push a `main` (por ejemplo, al integrar un PR), corre los tests y publica la imagen usando `project.version`.
+   * Utiliza un bot para leer el historial de commits y crear el release con tag SemVer.
    * Invoca el Deploy Hook de Render pasando la misma etiqueta de imagen publicada.
 
 
@@ -105,27 +118,6 @@ El ciclo de integración y entrega continua se desacopla en dos flujos independi
 
 ## Ejecución Local
 
-### Opción A: Entorno Nativo con `uv`
-
-1. **Instalar dependencias (incluyendo herramientas de desarrollo y tests):**
-   ```bash
-   uv sync --all-extras --dev
-   ```
-
-2. **Iniciar el servidor con hot-reload:**
-   ```bash
-   uv run uvicorn app.main:app --reload --port 8000 --no-access-log --log-config app/core/logging_config.json
-   ```
-
-3. **Acceder a la documentación interactiva:**
-   * Panel web: `http://localhost:8000/`
-   * Estado del servicio: `http://localhost:8000/health`
-   * Swagger UI: `http://localhost:8000/docs`
-   * Redoc: `http://localhost:8000/redoc`
-
-   Si modificas productos desde Swagger mientras el panel está abierto, usa el botón **Actualizar** del listado o volve a la pestaña del panel para cargar los cambios.
-
-### Opción B: Entorno Contenedorizado con Docker Compose
 
 Para levantar el entorno completo de desarrollo con recarga en caliente sin instalar dependencias en el host:
 
@@ -148,15 +140,15 @@ k6 consulta `/items` y genera un 404 esperado en una de cada cinco iteraciones. 
 
 El workflow de CI también levanta la imagen de producción con `docker compose -f compose.prod.yaml up --build --wait --wait-timeout 90 api`; Compose usa el healthcheck de `/healthz` para esperar a que esté lista y después corre el mismo escenario de k6 en cada pull request hacia `main`. Si k6 falla sus checks o umbrales, el job de CI falla; al finalizar, el workflow elimina sus contenedores y volúmenes efímeros.
 
-La API emite un log JSON por request en stdout con `timestamp`, `level`, `path` y `status_code` (además de método, duración, `trace_id` y `span_id`). El access log de Uvicorn está desactivado para evitar líneas duplicadas sin estructura. La instrumentación SQLAlchemy requiere SQLAlchemy 2.0.x; la dependencia está acotada a esa versión para que OpenTelemetry también produzca spans de base de datos.
-
 #### Observabilidad con OpenTelemetry (OTLP) y Datadog Cloud
+
+La API emite un log JSON por request en stdout con `timestamp`, `level`, `path` y `status_code` (además de método, duración, `trace_id` y `span_id`). El access log de Uvicorn está desactivado para evitar líneas duplicadas sin estructura. La instrumentación SQLAlchemy requiere SQLAlchemy 2.0.x; la dependencia está acotada a esa versión para que OpenTelemetry también produzca spans de base de datos.
 
 La aplicación está instrumentada con **OpenTelemetry estándar** (agnóstico al backend) y exporta **trazas**, **métricas HTTP RED** (`inventory.http.requests` e `inventory.http.request.duration`) y **logs correlacionados** por OTLP HTTP/protobuf cuando se define `OTEL_EXPORTER_OTLP_ENDPOINT` (o sus variantes por señal). Si no se define ningún endpoint OTLP, la API sigue generando `trace_id`/`span_id` localmente en los logs JSON sin realizar llamadas de red.
 
 Toda la configuración específica de **Datadog Cloud** (override de Docker Compose, plantilla `.env.example`, dashboard RED, monitores y guía de setup para local y Render) está aislada en [observability/datadog/](./observability/datadog/README.md).
 
-Para levantar el entorno de produccion:
+Para levantar el entorno de producción:
 
 ```bash
 docker compose -f compose.prod.yaml up
