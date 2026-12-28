@@ -29,6 +29,34 @@ El objetivo central del proyecto es servir como caso de estudio práctico para i
 
 ---
 
+## Diagrama de la Arquitectura
+---
+```mermaid
+flowchart TD
+    subgraph dev["1. Development"]
+        Code[Write code] --> Push[Push to Feature Branch] --> OPR[Open Pull Request]
+    end
+
+    subgraph ci["2. Continuous Integration (ci.yml)"]
+        QC[Quality & Commitizen] --> Unit[Unit Tests + Coverage] --> Load[k6 Load Test]
+    end
+
+    subgraph cd["3. Continuous Deployment (cd.yml)"]
+        CITests[Run Tests on main] --> Release[Release & SemVer Tag] --> Build[Build & Push Docker Hub] --> Deploy[Deploy to Render]
+    end
+
+    OPR --> QC
+    Load -->|All checks pass| Merge[Merge PR to main]
+    Load -->|Any check fails| BlockCI[Job Failed - Merge Blocked]
+    Merge --> CITests
+    CITests -->|Test fails| BlockCD[Release Blocked]
+
+    classDef fail fill:#3d1a1a,stroke:#e05252,color:#fff
+    classDef ok fill:#1a3d2b,stroke:#3fb950,color:#fff
+    class BlockCI,BlockCD fail
+    class Deploy ok
+```
+---
 ## Decisiones de Arquitectura: Docker Multi-Stage y Google Distroless
 
 La imagen de contenedor se organiza en un `Dockerfile` multi-stage con dos targets específicos para desacoplar el entorno de desarrollo del de producción:
